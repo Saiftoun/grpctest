@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MiniCart — Modern microservices storefront</title>
+  <meta name="description" content="MiniCart storefront powered by a FastAPI gateway and gRPC microservices." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛒</text></svg>" />
+</head>
+<body>
+  <div class="orbs" aria-hidden="true">
+    <span class="orb orb-1"></span>
+    <span class="orb orb-2"></span>
+    <span class="orb orb-3"></span>
+  </div>
+
+  <header class="site-header">
+    <a class="brand" href="#top">
+      <span class="brand-mark">🛒</span>
+      <span class="brand-text">Mini<span>Cart</span></span>
+    </a>
+    <nav class="site-nav">
+      <a href="#shop">Shop</a>
+      <button id="ordersBtn" class="nav-link" type="button">My orders</button>
+    </nav>
+    <div class="header-actions">
+      <button id="accountBtn" class="btn btn-ghost" type="button">Sign in</button>
+      <button id="cartBtn" class="btn btn-cart" type="button" aria-label="Open cart">
+        <span>Cart</span>
+        <span id="cartCount" class="cart-count">0</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="pill">⚡ gRPC-powered microservices</span>
+        <h1>Everyday tech,<br /><span class="gradient-text">beautifully delivered.</span></h1>
+        <p>Browse a curated catalog, build your cart, and check out in seconds. Orders are persisted across
+          dedicated Auth, Product, and Order services talking over gRPC.</p>
+        <div class="hero-cta">
+          <a href="#shop" class="btn btn-primary">Start shopping</a>
+          <button id="heroOrdersBtn" class="btn btn-outline" type="button">Track an order</button>
+        </div>
+        <ul class="hero-stats">
+          <li><strong id="statProducts">—</strong><span>Products</span></li>
+          <li><strong>3</strong><span>gRPC services</span></li>
+          <li><strong>99.9%</strong><span>Retry-backed</span></li>
+        </ul>
+      </div>
+      <div class="hero-card" aria-hidden="true">
+        <div class="hero-card-top">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+          <span class="hero-card-title">POST /orders</span>
+        </div>
+        <pre class="hero-code">{
+  "items": [
+    { "product_id": 1,
+      "quantity": 2 }
+  ]
+}</pre>
+        <div class="hero-card-foot">
+          <span class="status-dot"></span> CONFIRMED · ₹1,79,998.00
+        </div>
+      </div>
+    </section>
+
+    <section id="shop" class="shop">
+      <div class="section-head">
+        <div>
+          <h2>Featured products</h2>
+          <p class="muted">Live inventory straight from the Product Service.</p>
+        </div>
+        <button id="refreshBtn" class="btn btn-outline" type="button">↻ Refresh</button>
+      </div>
+      <div id="productGrid" class="product-grid" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p>MiniCart · FastAPI gateway · gRPC microservices · PostgreSQL</p>
+    <a href="/docs" target="_blank" rel="noreferrer">API docs ↗</a>
+  </footer>
+
+  <!-- Cart drawer -->
+  <aside id="cartDrawer" class="drawer" aria-hidden="true" aria-label="Shopping cart">
+    <div class="drawer-head">
+      <h2>Your cart</h2>
+      <button id="cartClose" class="icon-btn" type="button" aria-label="Close cart">✕</button>
+    </div>
+    <div id="cartItems" class="cart-items"></div>
+    <div class="drawer-foot">
+      <div class="cart-total"><span>Total</span><strong id="cartTotal">₹0.00</strong></div>
+      <button id="checkoutBtn" class="btn btn-primary btn-block" type="button">Checkout</button>
+      <p class="muted small">Secured with JWT auth &amp; idempotent order creation.</p>
+    </div>
+  </aside>
+
+  <div id="overlay" class="overlay" hidden></div>
+
+  <!-- Auth modal -->
+  <div id="authModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="authTitle" hidden>
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close="authModal" type="button" aria-label="Close">✕</button>
+      <h2 id="authTitle">Welcome back</h2>
+      <div class="tabs" role="tablist">
+        <button class="tab is-active" data-tab="login" type="button">Sign in</button>
+        <button class="tab" data-tab="register" type="button">Create account</button>
+      </div>
+
+      <form id="loginForm" class="form">
+        <label>Email<input type="email" name="email" autocomplete="email" required placeholder="you@example.com" /></label>
+        <label>Password<input type="password" name="password" autocomplete="current-password" required placeholder="••••••••••••" /></label>
+        <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+      </form>
+
+      <form id="registerForm" class="form" hidden>
+        <label>Name<input type="text" name="name" autocomplete="name" required maxlength="120" placeholder="Ada Lovelace" /></label>
+        <label>Email<input type="email" name="email" autocomplete="email" required placeholder="you@example.com" /></label>
+        <label>Password<input type="password" name="password" autocomplete="new-password" required minlength="12" maxlength="128" placeholder="At least 12 characters" /></label>
+        <button class="btn btn-primary btn-block" type="submit">Create account</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Orders modal -->
+  <div id="orderModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="orderTitle" hidden>
+    <div class="modal-card modal-wide">
+      <button class="icon-btn modal-close" data-close="orderModal" type="button" aria-label="Close">✕</button>
+      <h2 id="orderTitle">Track an order</h2>
+      <form id="orderLookupForm" class="lookup-row">
+        <input id="orderIdInput" type="number" min="1" step="1" required placeholder="Order ID, e.g. 1" />
+        <button class="btn btn-primary" type="submit">Find</button>
+      </form>
+      <div id="orderResult" class="order-result"></div>
+    </div>
+  </div>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

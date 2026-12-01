@@ -35,6 +35,18 @@ class OrderResponse(BaseModel):
     items: list[OrderItemResponse]
 
 
+class ProductResponse(BaseModel):
+    id: int
+    name: str
+    description: str
+    price: str
+    available_stock: int
+
+
+class ProductListResponse(BaseModel):
+    products: list[ProductResponse]
+
+
 class HealthResponse(BaseModel):
     status: str
 

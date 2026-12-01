@@ -2,17 +2,22 @@ import logging
 import re
 from contextlib import asynccontextmanager
 from datetime import timezone
+from pathlib import Path as FilePath
 from typing import Callable, Protocol, TypeVar
 
 import grpc
 import jwt
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Request, status
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi.staticfiles import StaticFiles
 
 from generated import auth_pb2
 from generated import order_pb2
+from generated import product_pb2
 from gateway.auth_client import AuthServiceClient
 from gateway.grpc_client import OrderServiceClient
+from gateway.product_client import ProductServiceClient
 from gateway.security import JwtVerifier, VerifiedBearer
 from gateway.schemas import (
     CreateOrderRequest,
@@ -21,9 +26,15 @@ from gateway.schemas import (
     LoginResponse,
     OrderItemResponse,
     OrderResponse,
+    ProductListResponse,
+    ProductResponse,
     RegisterRequest,
     RegisterResponse,
 )
+
+
+PROJECT_ROOT = FilePath(__file__).resolve().parents[2]
+FRONTEND_DIR = PROJECT_ROOT / "frontend"
 
 
 logger = logging.getLogger(__name__)
@@ -54,6 +65,12 @@ class AuthClientProtocol(Protocol):
     ) -> auth_pb2.RegisterResponse: ...
 
     def login(self, request: auth_pb2.LoginRequest) -> auth_pb2.LoginResponse: ...
+
+    def close(self) -> None: ...
+
+
+class ProductClientProtocol(Protocol):
+    def list_products(self) -> product_pb2.ListProductsResponse: ...
 
     def close(self) -> None: ...
 
@@ -216,6 +233,7 @@ def create_app(
     order_client: OrderClientProtocol | None = None,
     auth_client: AuthClientProtocol | None = None,
     token_verifier: JwtVerifier | None = None,
+    product_client: ProductClientProtocol | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -224,6 +242,7 @@ def create_app(
         yield
         app.state.order_client.close()
         app.state.auth_client.close()
+        app.state.product_client.close()
 
     app = FastAPI(
         title="MiniCart API Gateway",
@@ -239,7 +258,22 @@ def create_app(
         order_client if order_client is not None else OrderServiceClient()
     )
     app.state.auth_client = auth_client if auth_client is not None else AuthServiceClient()
+    app.state.product_client = (
+        product_client if product_client is not None else ProductServiceClient()
+    )
     app.state.jwt_verifier = token_verifier
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[
+            "http://localhost:8000",
+            "http://127.0.0.1:8000",
+            "http://localhost:5500",
+            "http://127.0.0.1:5500",
+        ],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get(
         "/health",
@@ -249,6 +283,57 @@ def create_app(
     )
     def health() -> HealthResponse:
         return HealthResponse(status="ok")
+
+    @app.get(
+        "/products",
+        response_model=ProductListResponse,
+        summary="List products",
+        description="Lists products and available stock from the Product Service.",
+        responses={
+            503: {"description": "Product Service is unavailable."},
+            504: {"description": "Product Service timed out."},
+        },
+    )
+    def list_products(request: Request) -> ProductListResponse:
+        try:
+            response = request.app.state.product_client.list_products()
+        except grpc.RpcError as error:
+            errors = {
+                grpc.StatusCode.UNAVAILABLE: (
+                    status.HTTP_503_SERVICE_UNAVAILABLE,
+                    "The Product Service is unavailable.",
+                ),
+                grpc.StatusCode.DEADLINE_EXCEEDED: (
+                    status.HTTP_504_GATEWAY_TIMEOUT,
+                    "The Product Service request timed out.",
+                ),
+            }
+            http_status, detail = errors.get(
+                error.code(),
+                (
+                    status.HTTP_502_BAD_GATEWAY,
+                    "The Product Service could not complete the request.",
+                ),
+            )
+            raise HTTPException(status_code=http_status, detail=detail) from None
+        except Exception as error:
+            logger.exception("Unexpected error while listing products.")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="An internal API Gateway error occurred.",
+            ) from error
+        return ProductListResponse(
+            products=[
+                ProductResponse(
+                    id=product.id,
+                    name=product.name,
+                    description=product.description,
+                    price=product.price,
+                    available_stock=product.available_stock,
+                )
+                for product in response.products
+            ]
+        )
 
     @app.post(
         "/auth/register",
@@ -374,6 +459,13 @@ def create_app(
                     order_id, principal.token
                 ).order
             )
+        )
+
+    if FRONTEND_DIR.is_dir():
+        app.mount(
+            "/",
+            StaticFiles(directory=FRONTEND_DIR, html=True),
+            name="frontend",
         )
 
     return app

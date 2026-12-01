@@ -91,6 +91,37 @@ class ProductServiceServicer(product_pb2_grpc.ProductServiceServicer):
             context.abort(grpc.StatusCode.INTERNAL, "Unable to add product.")
         return response
 
+    def ListProducts(self, request, context):
+        try:
+            with SessionLocal.begin() as session:
+                rows = session.execute(
+                    select(Product, Inventory.available_stock)
+                    .outerjoin(Inventory, Inventory.product_id == Product.id)
+                    .order_by(Product.id)
+                ).all()
+                response = product_pb2.ListProductsResponse(
+                    products=[
+                        product_pb2.ProductSummary(
+                            id=product.id,
+                            name=product.name,
+                            description=product.description or "",
+                            price=str(product.price),
+                            available_stock=stock or 0,
+                        )
+                        for product, stock in rows
+                    ]
+                )
+        except SQLAlchemyError:
+            logger.exception("Database failure while listing products.")
+            context.abort(
+                grpc.StatusCode.UNAVAILABLE,
+                "The product database is temporarily unavailable.",
+            )
+        except Exception:
+            logger.exception("Unexpected failure while listing products.")
+            context.abort(grpc.StatusCode.INTERNAL, "Unable to list products.")
+        return response
+
     def GetProduct(self, request, context):
         if request.product_id <= 0:
             context.abort(grpc.StatusCode.INVALID_ARGUMENT, "Product ID must be positive.")

@@ -382,6 +382,24 @@ Terminal 4:
 
 The repository also provides [start-minicart.ps1](./start-minicart.ps1). It starts PostgreSQL and launches the four application processes. It does not start Dockerized application containers.
 
+## Frontend
+
+A responsive single-page storefront is served directly by the API Gateway from the
+[frontend/](./frontend/) directory. Open `http://127.0.0.1:8000/` once the Gateway is
+running.
+
+Features:
+
+- Live product catalog with inventory badges, fed by `GET /products` (which calls the
+  Product Service `ListProducts` gRPC RPC).
+- Register / sign-in flow backed by the Auth Service, with the JWT kept in `localStorage`.
+- Slide-out cart with quantity controls and a total.
+- Checkout through `POST /orders` using a generated `Idempotency-Key`.
+- Order tracking through `GET /orders/{order_id}`.
+
+The storefront is static (no build step) and served from the same origin as the REST API,
+so no separate server is required.
+
 ## API Documentation
 
 Swagger UI is available at `http://127.0.0.1:8000/docs`, and OpenAPI JSON is available at `http://127.0.0.1:8000/openapi.json`.
@@ -399,6 +417,31 @@ Response:
 ```json
 {
   "status": "ok"
+}
+```
+
+### `GET /products`
+
+Lists products and available stock for the storefront. The Gateway calls the Product
+Service `ListProducts` RPC.
+
+```powershell
+Invoke-RestMethod -Uri "http://127.0.0.1:8000/products"
+```
+
+Response:
+
+```json
+{
+  "products": [
+    {
+      "id": 1,
+      "name": "MacBook Air M3",
+      "description": "13-inch Apple laptop with M3 chip, 16 GB RAM, and 256 GB SSD.",
+      "price": "89999.00",
+      "available_stock": 25
+    }
+  ]
 }
 ```
 

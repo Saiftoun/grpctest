@@ -23,6 +23,20 @@ message AddProductResponse {
   Product product = 1;
 }
 
+message ProductSummary {
+  int64 id = 1;
+  string name = 2;
+  string description = 3;
+  string price = 4;
+  int32 available_stock = 5;
+}
+
+message ListProductsRequest {}
+
+message ListProductsResponse {
+  repeated ProductSummary products = 1;
+}
+
 message GetProductRequest {
   int64 product_id = 1;
 }
@@ -54,6 +68,9 @@ message UpdateStockResponse {
 service ProductService {
   // Adds a product and its initial inventory record.
   rpc AddProduct(AddProductRequest) returns (AddProductResponse);
+
+  // Lists every product with its available inventory for storefront browsing.
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
 
   // Retrieves a product by its identifier.
   rpc GetProduct(GetProductRequest) returns (GetProductResponse);
